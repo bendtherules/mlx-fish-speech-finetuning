@@ -8,9 +8,11 @@ soundfile
 transformers
 librosa            # objective voice validation (scripts/validate_voice.py)
 huggingface_hub    # base model auto-download in setup_mlx_training.sh
+pyloudnorm         # LUFS normalization for audio dataset preprocessing
 # --- inference server extras ---
 uvicorn
 fastapi
 python-multipart
 setproctitle
 webrtcvad
+
