@@ -1,0 +1,7 @@
+.venv/
+checkpoints/
+models/
+logs/
+validation_out/
+test_data/
+.DS_Store

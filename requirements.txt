@@ -1,0 +1,16 @@
+# Fish Audio S2 Pro MLX - Apple Silicon native TTS
+# Pinned to the mlx-audio commit validated with this training pipeline
+# (fish_qwen3_omni model support). Newer commits may work but are untested.
+mlx-audio @ git+https://github.com/Blaizzy/mlx-audio.git@a7ef98604cfd752e9e5c9011bcee8ec8c67228be
+mlx>=0.31.1
+numpy
+soundfile
+transformers
+librosa            # objective voice validation (scripts/validate_voice.py)
+huggingface_hub    # base model auto-download in setup_mlx_training.sh
+# --- inference server extras ---
+uvicorn
+fastapi
+python-multipart
+setproctitle
+webrtcvad
