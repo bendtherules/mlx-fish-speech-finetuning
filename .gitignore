@@ -5,3 +5,8 @@ logs/
 validation_out/
 test_data/
 .DS_Store
+# project data and weights stay in the projects / HF cache, never in this repo
+base_model
+data/
+__pycache__/
+*.bak
