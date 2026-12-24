@@ -79,6 +79,25 @@ val loss rising while train loss falls — the per-epoch log line makes this obv
 
 ---
 
+### Using it as a library (this fork)
+
+Install into a project's venv (the scripts become top-level modules, no console commands):
+
+```
+pip install git+https://github.com/bendtherules/mlx-fish-speech-finetuning.git
+```
+
+```python
+from mlx_finetune import main
+main(["--model_path", "mlx-community/fish-audio-s2-pro-bf16",   # repo id or local dir
+      "--list_file", "data/me.list", "--save_path", "checkpoints/run1",
+      "--epochs", "8", "--no_train_fast"])
+```
+
+`--model_path` accepts a HF repo id; the HF cache is checked offline first (`fish_model.resolve_model`).
+Training always uses the bf16 base. Precision of the *inference* model is chosen by which merged
+directory (bf16 or 8-bit) you pass to the render scripts.
+
 ## 2. Merging LoRA Adapters
 ```bash
 python3 scripts/merge_mlx_lora.py \

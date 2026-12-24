@@ -32,6 +32,7 @@ import mlx.nn as nn
 import mlx.optimizers as opt
 from mlx.utils import tree_flatten, tree_map
 
+from fish_model import resolve_model
 from mlx_dataset import DataLoader, FishSpeechDataset
 from mlx_lora import get_lora_parameters, replace_linear_with_lora
 
@@ -269,7 +270,21 @@ def save_adapters(model, save_path: Path, config: dict):
     print(f"[Finetune] Saved {len(lora_weights)} LoRA tensors to {save_path}/adapters.safetensors")
 
 
-def main():
+def main(argv=None):
+    """Run a LoRA fine-tune.
+
+    Args:
+        argv: list of CLI-style arguments, e.g.
+            ``["--model_path", "mlx-community/fish-audio-s2-pro-bf16",
+            "--list_file", "data/me.list", "--save_path", "out", "--epochs", "8"]``.
+            ``None`` (default) reads ``sys.argv``, so ``python mlx_finetune.py ...`` behaves as before.
+
+    ``--model_path`` may be a local directory or a HF repo id; ``fish_model.resolve_model``
+    turns it into a local snapshot directory (HF cache first, offline).
+
+    Edge cases: ``--no_train_slow`` together with ``--no_train_fast`` exits with a parser error;
+    a missing ``--list_file`` raises ``ValueError`` unless ``--dummy_data`` is given.
+    """
     hw = detect_hardware_defaults()
     mx.set_cache_limit(hw["cache_limit"])
 
@@ -300,9 +315,11 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--dummy_data", action="store_true", help="Dry run with a generated dummy dataset.")
     parser.add_argument("--save_every", type=int, default=5, help="Save a checkpoint every N epochs.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.no_train_slow and args.no_train_fast:
         parser.error("--no_train_slow and --no_train_fast together leave nothing to train.")
+    # Accept a HF repo id as well as a directory; local paths pass through unchanged.
+    args.model_path = resolve_model(args.model_path)
 
     if args.batch_size is None:
         args.batch_size = hw["batch_size"]

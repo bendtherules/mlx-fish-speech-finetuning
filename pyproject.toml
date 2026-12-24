@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mlx-fish-speech-finetuning"
+version = "0.1.0"
+description = "LoRA fine-tuning for Fish Audio S2 Pro on Apple Silicon (MLX), usable as a library"
+requires-python = ">=3.10"
+dependencies = [
+    "mlx-audio @ git+https://github.com/Blaizzy/mlx-audio.git@a7ef98604cfd752e9e5c9011bcee8ec8c67228be",
+    "mlx>=0.31.1",
+    "numpy",
+    "soundfile",
+    "transformers",
+    "huggingface_hub",
+    "pyloudnorm",
+    "librosa",
+]
+
+# The scripts use flat imports (`from mlx_dataset import ...`), so install them as top-level modules.
+[tool.setuptools]
+package-dir = {"" = "scripts"}
+py-modules = [
+    "fish_model",
+    "mlx_dataset",
+    "mlx_finetune",
+    "mlx_lora",
+    "merge_mlx_lora",
+    "convert_lora_pth_to_mlx",
+    "validate_voice",
+    "rank_reference_clips",
+]
