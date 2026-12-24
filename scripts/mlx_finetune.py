@@ -170,7 +170,8 @@ def build_dummy_dataset():
     return str(list_file), str(dummy_dir)
 
 
-def make_loss_fn(sem_start: int, sem_end: int, im_end_id: int):
+def make_loss_fn(sem_start: int, sem_end: int, im_end_id: int, train_fast: bool = True):
+    """Build the dual-AR loss. With train_fast=False only the slow (semantic) loss is optimised."""
     def loss_fn(model, batch_input, attention_mask, supervise_from):
         # batch_input: (B, C+1, T) int32 | attention_mask: (B, T) | supervise_from: (B,)
         inp = batch_input[:, :, :-1]   # positions 0 .. T-2
@@ -233,7 +234,7 @@ def make_loss_fn(sem_start: int, sem_end: int, im_end_id: int):
         fast_denom = mx.maximum(mx.sum(fast_token_mask), 1.0)
         fast_loss = mx.sum(fast_ce * fast_token_mask) / fast_denom
 
-        total = sem_loss + fast_loss
+        total = sem_loss + fast_loss if train_fast else sem_loss
         return total, (sem_loss, fast_loss)
 
     return loss_fn
@@ -289,6 +290,8 @@ def main():
     parser.add_argument("--grad_clip", type=float, default=1.0, help="Max gradient norm (0 disables).")
     parser.add_argument("--no_train_slow", action="store_true",
                         help="Only train the fast audio decoder (NOT recommended: voice identity lives in the slow model).")
+    parser.add_argument("--no_train_fast", action="store_true",
+                        help="Only train the slow AR (semantic/prosody/timing); leaves the fast residual decoder (timbre) untouched.")
     parser.add_argument("--speaker_tag", action="store_true",
                         help="Prepend <|speaker:0|> to user text (non-default; inference sends plain text).")
     parser.add_argument("--val_split", type=int, default=10,
@@ -298,6 +301,8 @@ def main():
     parser.add_argument("--dummy_data", action="store_true", help="Dry run with a generated dummy dataset.")
     parser.add_argument("--save_every", type=int, default=5, help="Save a checkpoint every N epochs.")
     args = parser.parse_args()
+    if args.no_train_slow and args.no_train_fast:
+        parser.error("--no_train_slow and --no_train_fast together leave nothing to train.")
 
     if args.batch_size is None:
         args.batch_size = hw["batch_size"]
@@ -315,7 +320,7 @@ def main():
 
     print(f"[Finetune] Config: batch_size={args.batch_size}, accumulate_steps={args.accumulate_steps}, "
           f"r={args.r}, alpha={args.alpha}, dropout={args.dropout}, lr={args.lr}, "
-          f"train_slow={not args.no_train_slow}, grad_checkpoint={args.grad_checkpoint}")
+          f"train_slow={not args.no_train_slow}, train_fast={not args.no_train_fast}, grad_checkpoint={args.grad_checkpoint}")
 
     # Warn if the local inference service is up (it holds several GB of weights).
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -358,7 +363,7 @@ def main():
     mx.clear_cache()
 
     # 2. Inject LoRA adapters
-    target_modules = list(FAST_TARGET_MODULES)
+    target_modules = [] if args.no_train_fast else list(FAST_TARGET_MODULES)
     if not args.no_train_slow:
         target_modules += SLOW_TARGET_MODULES
     wrapped = replace_linear_with_lora(
@@ -395,7 +400,8 @@ def main():
 
     cfg = model.config
     im_end_id = dataset.tokenizer.get_token_id("<|im_end|>")
-    loss_fn = make_loss_fn(cfg.semantic_start_token_id, cfg.semantic_end_token_id, im_end_id)
+    loss_fn = make_loss_fn(cfg.semantic_start_token_id, cfg.semantic_end_token_id, im_end_id,
+                            train_fast=not args.no_train_fast)
     loss_and_grad = nn.value_and_grad(model, loss_fn)
 
     adapter_config = {
@@ -405,6 +411,7 @@ def main():
         "dropout": args.dropout,
         "target_modules": target_modules,
         "train_slow": not args.no_train_slow,
+        "train_fast": not args.no_train_fast,
         "lr": args.lr,
         "batch_size": args.batch_size,
         "accumulate_steps": args.accumulate_steps,
